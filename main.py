@@ -1,5 +1,7 @@
-from fastapi import FastAPI, status
+from fastapi import Depends
+from fastapi import FastAPI, status, Header, Depends
 from pydantic import BaseModel
+from fastapi import HTTPException
 
 app = FastAPI()
 
@@ -17,6 +19,15 @@ app = FastAPI(
         "url": "https://www.apache.org/licenses/LICENSE-2.0.html",
     },
 )
+
+API_TOKEN = '123'
+
+
+def common_api_token(api_token: str):
+    if api_token != API_TOKEN:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
+                            detail="Token inválido")
+    return {"api_token": api_token}
 
 
 class Numeros(BaseModel):
@@ -52,14 +63,14 @@ def soma(numero1: int, numero2: int):
 @app.post("soma/V2/soma Formato2",
           response_model=Resultado,
           tags=["Operações Matemáticas"],
-          status_code=status.HTTP_200_OK)
+          status_code=status.HTTP_200_OK,
+          dependencies=[Depends(common_api_token)])
 def soma(numero1: int, numero2: int):
     total = numero1 + numero2
     return {"resultado": total}
 
 
 # Passando o número 1 e 2 no corpo da requisição
-
 
 class Numeros(BaseModel):
     numero1: int
@@ -70,6 +81,21 @@ class Numeros(BaseModel):
           response_model=Resultado,
           tags=["Operações Matemáticas"],
           status_code=status.HTTP_200_OK)
-def soma_formato3(numeros: Numeros):
+def soma_formato3(numeros: Numeros, api_token: str = Header()):
+    if api_token != API_TOKEN:
+        raise HTTPException(status_code=401, detail="Token de API inválido")
     total = numeros.numero1 + numeros.numero2
     return {"resultado": total}
+
+
+@app.post("/divisao",
+          response_model=Resultado,
+          tags=["Operações Matemáticas"],
+          status_code=status.HTTP_200_OK)
+def divisao(numeros: Numeros):
+
+    if numeros.numero2 == 0:
+        raise HTTPException(
+            status_code=400, detail="Não é permitido realizar Divisão por zero")
+
+    return {"resultado": numeros.numero1 / numeros.numero2}
